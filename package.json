@@ -1,0 +1,66 @@
+{
+  "name": "alpha-scanner",
+  "version": "4.4.0",
+  "description": "Scanner 4.4.0 (Alpha Scanner) - standalone market scanner (Windows .exe + Android .apk). Read-only, no API keys.",
+  "main": "electron/main.js",
+  "author": "Alpha",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "bundle": "node scripts/bundle.js",
+    "test": "node --test tests/*.test.js",
+    "start": "node scripts/bundle.js && electron .",
+    "build:win": "node scripts/bundle.js && electron-builder --win --publish never",
+    "icons": "python3 scripts/make-icons.py"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/local-notifications": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.alphascanner.app",
+    "productName": "Alpha Scanner",
+    "files": [
+      "electron/**",
+      "www/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "Scanner_${version}-${arch}.${ext}",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Scanner_${version}-Setup.${ext}",
+      "shortcutName": "Alpha Scanner"
+    },
+    "portable": {
+      "artifactName": "Scanner_${version}-Portable.${ext}"
+    }
+  }
+}

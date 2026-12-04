@@ -1,0 +1,142 @@
+name: Build Scanner (Windows .exe + Android .apk) and publish release
+
+on:
+  workflow_dispatch:           # the "Run workflow" button
+  push:
+    branches: [main, master]   # every push builds and refreshes the download link
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/bundle.js
+      - run: npm test
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # unsigned build, no certificate search
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build:win
+      - name: List output
+        shell: bash
+        run: ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scanner-Windows
+          path: |
+            dist/Scanner_*.exe
+          if-no-files-found: error
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: node scripts/bundle.js
+      - run: npx cap add android
+      - run: node scripts/android-patch.js      # icon, splash, background service, signing, version
+      - run: npx cap sync android
+
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/scanner-release.jks"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$KS"
+            echo "Using your permanent signing key."
+          else
+            echo "::warning::No signing secrets set - using a ONE-OFF key. This APK works, but a later build cannot update it (uninstall first). See README, section 'Signing key'."
+            KS_PASS=temp-$RANDOM$RANDOM; KEY_PASS=$KS_PASS; KEY_ALIAS=scanner
+            keytool -genkeypair -v -keystore "$KS" -storepass "$KS_PASS" -keypass "$KEY_PASS" -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Scanner, O=Alpha, C=NG"
+          fi
+          echo "ANDROID_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Name and verify APK
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
+          cp "$APK" "Scanner_${VER}.apk"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --verbose "Scanner_${VER}.apk" | head -5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scanner-Android
+          path: Scanner_*.apk
+          if-no-files-found: error
+
+  # Publishes the finished files to a GitHub Release so there is ONE permanent link to the newest APK:
+  #   https://github.com/<owner>/<repo>/releases/latest/download/Scanner.apk
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Scanner-*
+          path: out
+          merge-multiple: true
+      - name: Prepare files (versioned + fixed names)
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          mkdir rel
+          cp "out/Scanner_${VER}.apk"            "rel/Scanner_${VER}.apk"
+          cp "out/Scanner_${VER}.apk"            rel/Scanner.apk
+          cp "out/Scanner_${VER}-Portable.exe"   rel/Scanner-Portable.exe
+          cp "out/Scanner_${VER}-Setup.exe"      rel/Scanner-Setup.exe
+          ls -la rel
+      - name: Point the release tag at this commit
+        run: |
+          git tag -f "v${VER}" "$GITHUB_SHA"
+          git push -f origin "refs/tags/v${VER}"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: Scanner ${{ env.VER }}
+          make_latest: true
+          overwrite_files: true
+          files: rel/*
+          body: |
+            **Android:** download `Scanner.apk`, open it on the phone, allow "install unknown apps".
+            **Windows:** `Scanner-Portable.exe` (no install) or `Scanner-Setup.exe`.
+
+            Permanent link to the newest Android app:
+            `https://github.com/${{ github.repository }}/releases/latest/download/Scanner.apk`
+
+            Built from commit ${{ github.sha }}.

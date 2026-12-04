@@ -1,0 +1,8 @@
+{
+  "appId": "com.alphascanner.app",
+  "appName": "Alpha Scanner",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "plugins": { "CapacitorHttp": { "enabled": true } },
+  "android": { "backgroundColor": "#0a0d10" }
+}

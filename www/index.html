@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d10">
+<title>Alpha Scanner</title>
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header>
+  <div class="brand"><span class="logo">◈</span><div><b>ALPHA SCANNER</b><small>Bybit USDT perpetuals · read-only</small></div></div>
+  <div class="hdr-right">
+    <span id="pill" class="pill idle"><i></i><em>IDLE</em></span>
+    <button id="btnScan" class="btn primary">Scan now</button>
+    <button id="btnSettings" class="btn" aria-label="Settings">⚙</button>
+  </div>
+</header>
+<div id="prog" class="prog hidden"><div id="progBar"></div><span id="progTxt"></span></div>
+<nav class="tabs" id="tabs"><button data-view="setups" class="on">Setups</button><button data-view="list">List</button><button data-view="tracker">Tracker <span id="trkBadge" class="badge hidden"></span></button></nav>
+<div id="banner" class="banner hidden"></div>
+<main id="viewSetups">
+  <section class="stats" id="stats"></section>
+  <section class="filters">
+    <div class="seg" id="segDir"><button data-v="ALL" class="on">All</button><button data-v="LONG">Long</button><button data-v="SHORT">Short</button></div>
+    <select id="selSort"><option value="new">Sort: newest first</option><option value="score">Sort: score</option><option value="rr">Sort: R:R</option><option value="vol">Sort: volume</option></select>
+    <label class="chk"><input type="checkbox" id="chkExp"><span>Hide expired (price ran away)</span></label>
+    <label class="chk"><input type="checkbox" id="chkUnaff"><span>Show ones I can't afford</span></label>
+    <label class="chk"><input type="checkbox" id="chkNear"><span>Near-misses (75–84)</span></label>
+  </section>
+  <section id="cards" class="cards"></section>
+  <p id="empty" class="empty hidden"></p>
+</main>
+<main id="viewList" class="hidden">
+  <section class="stats" id="lStats"></section>
+  <section class="filters"><div class="seg" id="segList"><button data-v="ALL" class="on">All</button><button data-v="OPEN">Open</button><button data-v="CLOSED">Closed</button></div><span class="note">Newest signals at the top. P&amp;L uses your balance / risk % from Settings. Paper results, not your real trades.</span></section>
+  <div class="tbl-wrap"><table class="tbl" id="lTable"><thead><tr><th>Signal</th><th>Side</th><th>Score</th><th>Entry</th><th>SL</th><th>TP</th><th>Now / Exit</th><th>Move</th><th>P&amp;L</th><th>R</th><th>Status</th></tr></thead><tbody id="lBody"></tbody></table></div>
+  <p id="lEmpty" class="empty hidden">No signals yet. Every fresh qualified setup is added here automatically and followed until it hits target or stop.</p>
+</main>
+<main id="viewTracker" class="hidden">
+  <section class="stats" id="tStats"></section>
+  <section class="filters"><button class="btn" id="btnCsv">Copy CSV</button><button class="btn" id="btnClear">Clear tracker</button><span class="note">Paper results of the scanner’s own calls (target vs stop). Not your real trades.</span></section>
+  <section id="tStrat" class="strat"></section>
+  <section id="tList" class="cards"></section>
+  <p id="tEmpty" class="empty hidden">Nothing tracked yet. Every fresh qualified setup is followed automatically until it hits target or stop.</p>
+</main>
+<div id="toasts" class="toasts"></div>
+<div id="modal" class="modal hidden"><div class="sheet">
+  <div class="sheet-h"><b>Settings</b><button id="btnClose" class="btn">✕</button></div>
+  <div class="grid2" id="form"></div>
+  <div class="sheet-f"><button id="btnReset" class="btn">Reset defaults</button><button id="btnSave" class="btn primary">Save</button></div>
+</div></div>
+<footer>Signals are setup ideas, not advice. This app never trades or asks for API keys. You place orders yourself. · v4.4.0</footer>
+<script src="engine.js"></script>
+<script src="alerts.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body></html>
